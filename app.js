@@ -1,24 +1,24 @@
-/* FieldLab · 本地预测与回放。索引 i 为当前测量点，模型输出对齐到 i + 20。 */
+/* FieldLab · Local forecast and playback. For a reading at i, show the prediction at i + 20. */
 (() => {
   'use strict';
   const $=id=>document.getElementById(id), all=s=>Array.from(document.querySelectorAll(s));
   const db=globalThis.DEMOS.map(o=>({...o,sim:true})), C={a:'#c56a12',p:'#345bd3',y:'#13574c'};
   const mode={y:true,a:true,p:true};
-  const digits=new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const digits=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const num=x=>Number.isFinite(x)?digits.format(x):'—';
   const seconds=x=>Number(x).toFixed(2)+' s';
   const signed=x=>(x>0?'+':x<0?'−':'')+num(Math.abs(x));
   const measure=o=>o.f.length-1;
   const stamp=(d,i)=>d.t?d.t[i]:i/20+(d.start||0);
   let bundle=null, busyWorker=null;
-  // 仅允许项目固定版本的本地包。先校验实际文件的全部字节，再解析。
+  // Verify the entire local package against the pinned version before parsing it.
   const expected='01811aa536eed8ccb49696622de91c94e69ef3b1e3073c93875c460b51af6c3d';
   async function loadPack(file){
-    if(file.size>2000000||!crypto.subtle)throw Error('请使用 HTTPS 页面并选择有效的私有预测包。');
+    if(file.size>2000000||!crypto.subtle)throw Error('Use the HTTPS site and select a valid private package.');
     const buffer=await file.arrayBuffer();
     const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',buffer));
     const id=Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('');
-    if(id!==expected)throw Error('文件与此版本不匹配。请使用未改动的 M1101 私有预测包，或不选文件进行基线分析。');
+    if(id!==expected)throw Error('This file does not match the expected version. Choose the original M1101 package or leave it out to run Baseline A.');
     return JSON.parse(new TextDecoder().decode(buffer));
   }
   function cancelWorker(){if(busyWorker)busyWorker.cancel()}
@@ -28,13 +28,13 @@
       let worker;
       try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
       function finish(){worker.terminate();busyWorker=null}
-      const cancel=()=>{finish();reject(Error('预测已取消'))};
+      const cancel=()=>{finish();reject(Error('Forecast canceled.'))};
       busyWorker={cancel};
-      worker.onerror=()=>{finish();reject(Error('浏览器无法运行此私有包，请用本机版打开。'))};
+      worker.onerror=()=>{finish();reject(Error('This browser could not run the private package. Try the offline app.'))};
       worker.onmessage=({data})=>{
-        if(data.pct!=null){$('error').textContent='本地预测 '+data.pct+'%';return}
+        if(data.pct!=null){$('error').textContent='Running locally • '+data.pct+'%';return}
         finish();
-        if(!data.output||data.output.length!==segs.length){reject(Error('无法完成预测，请核对输入数据。'));return}
+        if(!data.output||data.output.length!==segs.length){reject(Error('Forecast failed. Check your input data.'));return}
         segs.forEach((s,i)=>s.p=data.output[i]);resolve();
       };
       worker.postMessage({params:pack.params,batches:segs.map(s=>s.f)});
@@ -63,7 +63,7 @@
     return '<path d="M '+(o-64)+' 240 C '+(o+26)+' 171 '+(o-13)+' 62 '+(o+123)+' 69 S '+(o+275)+' -90 '+(610+o)+' 50" fill="none" stroke="#9bd7a0" stroke-width=".85"/>';
   });
   $('contours').innerHTML=art.join('');
-  // 简明轴刻度。每条路径都以真实采样点为顶点。
+  // Each chart vertex represents a sample.
   const path=(pts,x,y)=>pts.map(([i,v],n)=>(n?'L':'M')+x(i).toFixed(2)+','+y(v).toFixed(2)).join('');
   const line=(p,c,w,extra='')=>'<path d="'+p+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+extra+'/>';
   const dot=(x,y,c,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="white" stroke-width="2"/>';
@@ -111,8 +111,8 @@
     }
     if(!multi){
       g.push(line('M'+X+' '+upper+' V'+bottom,'#76a099',1.1,'stroke-dasharray="4 4"'));
-      g.push(label(X-7,17,compact?'当前':('当前 '+seconds(stamp(d,cur))),C.y,'end',compact?11:12));
-      g.push(label(end,17,compact?'+1s':'1 秒后',C.p,'end',compact?11:12));
+      g.push(label(X-7,17,compact?'Now':('Now  '+seconds(stamp(d,cur))),C.y,'end',compact?11:12));
+      g.push(label(end,17,compact?'+1 s':'+1 second',C.p,'end',compact?11:12));
       if(mode.y){
         const prev=data.y.slice(0,100),pv=path(prev,x,y);
         g.push('<path d="'+pv+' L'+X+' '+bottom+' H'+pad+' Z" fill="url(#fade)"/>',line(pv,C.y,2.5));
@@ -129,7 +129,7 @@
         g.push(line(path(pts,x,y),C[key],key==='a'?1.9:2.25,key==='a'?'stroke-dasharray="4 4"':''),
           dot(x(last[0]),y(last[1]),C[key],4));
       }
-      g.push(label(pad,17,difference?'M1101 − 方法 A':'按目标时刻对齐',grey,'start',11.7));
+      g.push(label(pad,17,difference?'M1101 − Baseline A':'Aligned by target time',grey,'start',11.7));
     }
     el.setAttribute('viewBox','0 0 '+W+' '+H);
     el.innerHTML=g.join('')+'<line id="marker" x1="0" x2="0" y1="'+upper+'" y2="'+bottom+'" stroke="#436859" stroke-dasharray="2 3" visibility="hidden"/>';
@@ -146,10 +146,10 @@
     const j=Math.max(start,Math.min(tgt,Math.round((px-pad)/(edge-pad)*(tgt-left)+left)));
     const h=$('hint');
     let txt=seconds(stamp(source,cur)+(j-cur)/20);
-    if(difference)txt+='\n修正量   '+signed(source.p[j-119]-source.f[j-20])+' N';
-    if(!difference&&mode.y&&j<source.f.length)txt+='\n'+(source.sim?'模拟值':'实测值')+'   '+num(source.f[j])+' N';
+    if(difference)txt+='\nAdjustment   '+signed(source.p[j-119]-source.f[j-20])+' N';
+    if(!difference&&mode.y&&j<source.f.length)txt+='\n'+(source.sim?'Simulated':'Observed')+'   '+num(source.f[j])+' N';
     if(!difference&&(multi||j===tgt)){
-      if(mode.a)txt+='\n方法 A   '+num(source.f[j-20])+' N';
+      if(mode.a)txt+='\nBaseline A   '+num(source.f[j-20])+' N';
       if(mode.p&&!source.baseline)txt+='\nM1101   '+num(source.p[j-119])+' N';
     }
     h.textContent=txt;h.hidden=false;h.style.top='4px';
@@ -159,30 +159,30 @@
   function render(){
     const v=source.f[index],p=source.p[index-99],t=source.f[index+20],time=stamp(source,index);
     $('estimate').textContent=num(p);$('nowVal').textContent=num(v);$('futureVal').textContent=num(t);
-    $('change').textContent=source.baseline?'沿用当前实测值':'较当前 '+signed(p-v)+' N';
-    $('targetLabel').textContent='1 秒后'+(source.sim?'模拟值':'实测');
-    $('legendY').textContent=source.sim?'模拟阻力':'实测阻力';
+    $('change').textContent=source.baseline?'Holding the current value':signed(p-v)+' N vs. current';
+    $('targetLabel').textContent=(source.sim?'Simulated':'Observed')+' at +1 s';
+    $('legendY').textContent=source.sim?'Simulated':'Observed';
     $('clock').textContent=seconds(time);$('duration').textContent=seconds(stamp(source,measure(source)));
     const end=measure(source);
     $('seek').value=index;$('seek').style.setProperty('--pct',100*(index-99)/Math.max(1,end-99)+'%');
     $('prev').disabled=index===99;$('nextBtn').disabled=index===end;
-    $('plotNote').textContent=difference?'橙色零线表示沿用当前值。蓝线在零线上方表示调高预测，在下方表示调低预测。修正量不等于误差降幅。':multi?'横轴为预测目标时刻。点击图例可隐藏重叠曲线。':'浅蓝区域为未来 1 秒。两条预测线只连接起点和终点，未预测中间过程。';
-    if(source.baseline)$('plotNote').textContent='当前为基线分析。方法 A 用当前实测值预测 1 秒后的阻力。';
-    if(t===undefined)$('plotNote').textContent+=' 当前预测还没有对应的后续观测。';
+    $('plotNote').textContent=difference?'The blue line shows how far M1101 moves above or below Baseline A. A larger adjustment does not guarantee a smaller error.':multi?'Each forecast appears at its target time. Select a series in the legend to hide or show it.':'The shaded area marks the next second. Each line connects the current reading to a single forecast at +1 s.';
+    if(source.baseline)$('plotNote').textContent='Baseline A uses the current reading as the forecast for one second ahead.';
+    if(t===undefined)$('plotNote').textContent+=' No observation is available for this target time.';
     hideHint();draw();
   }
   function metrics(){
     const n=Math.max(0,source.f.length-119);
-    $('count').textContent=n.toLocaleString('en-US')+' 个可评分窗口';
-    $('warning').textContent=source.sim?'这里只对合成序列评分，不能据此估计实际田间表现。':'评分只用目标时刻已有实测值的窗口。相邻窗口重叠。';
-    if(n===0){$('metrics').textContent='已有预测值，连续满 120 个点后才能与未来实测核对。';return}
+    $('count').textContent=n.toLocaleString('en-US')+(n===1?' scored window':' scored windows');
+    $('warning').textContent=source.sim?'These scores describe this synthetic example only. Field performance may differ.':'Scores include only windows with a measured target. Adjacent windows overlap.';
+    if(n===0){$('metrics').textContent='Forecast ready. Scoring requires at least 120 consecutive samples.';return}
     let a=0,p=0;
     for(let i=0;i<n;i++){const y=source.f[i+119];a+=Math.abs(y-source.f[i+99]);p+=Math.abs(y-source.p[i])}
-    const vals=[['方法 A · MAE',num(a/n),'N'],['M1101 · MAE',num(p/n),'N'],['平均少错',signed((a-p)/n),'N'],['相对降幅',a?signed(100*(a-p)/a):'—',a?'%':'']];
-    if(source.baseline)vals.splice(1,3,['可评分点数',n.toLocaleString('en-US'),''],['预测步长','1','s'],['采样率','20','Hz']);
+    const vals=[['Baseline A · MAE',num(a/n),'N'],['M1101 · MAE',num(p/n),'N'],['MAE reduction',signed((a-p)/n),'N'],['Relative reduction',a?signed(100*(a-p)/a):'—',a?'%':'']];
+    if(source.baseline)vals.splice(1,3,['Scored targets',n.toLocaleString('en-US'),''],['Horizon','1','s'],['Sample rate','20','Hz']);
     $('metrics').innerHTML=vals.map(([s,v,u],i)=>'<div><span>'+s+'</span><b class="'+(i<2||source.baseline?'':(a>=p?'pos':'neg'))+'">'+v+' <small>'+u+'</small></b></div>').join('');
   }
-  function pause(){if(anim!==null)cancelAnimationFrame(anim);anim=null;$('playIcon').setAttribute('d','M7 4 20 12 7 20Z');$('toggle').setAttribute('aria-label','开始回放')}
+  function pause(){if(anim!==null)cancelAnimationFrame(anim);anim=null;$('playIcon').setAttribute('d','M7 4 20 12 7 20Z');$('toggle').setAttribute('aria-label','Play')}
   function tick(t){
     const val=Math.min(measure(source),from+Math.floor((t-playStart)*Number($('rate').value)/50));
     if(val!==index){index=val;render()}
@@ -191,13 +191,13 @@
   }
   function play(){
     if(index===measure(source)){index=99;render()}
-    from=index;playStart=performance.now();$('playIcon').setAttribute('d','M5 5h5v14H5ZM14 5h5v14h-5Z');$('toggle').setAttribute('aria-label','暂停回放');anim=requestAnimationFrame(tick);
+    from=index;playStart=performance.now();$('playIcon').setAttribute('d','M5 5h5v14H5ZM14 5h5v14h-5Z');$('toggle').setAttribute('aria-label','Pause');anim=requestAnimationFrame(tick);
   }
   function jump(n){pause();index=Math.min(measure(source),Math.max(99,n));render()}
   function selectSource(){
     pause();const group=db[Number($('source').value)];
     displaySet=group.segs||[group];
-    $('seg').replaceChildren(...displaySet.map((v,i)=>new Option('第 '+(v.id??1)+' 段',i)));
+    $('seg').replaceChildren(...displaySet.map((v,i)=>new Option('Segment '+(v.id??1),i)));
     $('segLabel').hidden=displaySet.length<2;
     selectSegment();
   }
@@ -205,10 +205,10 @@
     pause();source=displaySet[Number($('seg').value)];
     index=source.first??Math.min(199,measure(source));$('seek').max=measure(source);
     $('seek').disabled=$('toggle').disabled=source.f.length===100;
-    $('sourceFlag').textContent=source.sim?'合成示例':source.baseline?'本地 CSV · 基线':'本地 CSV · 私有包';
+    $('sourceFlag').textContent=source.sim?'Synthetic data':source.baseline?'CSV · Baseline A':'CSV · M1101';
     const basic=!!source.baseline;
-    $('modelName').textContent=basic?'方法 A':'M1101';
-    $('nowLabel').textContent=basic?'当前阻力':'当前阻力 · 方法 A';
+    $('modelName').textContent=basic?'Baseline A':'M1101';
+    $('nowLabel').textContent=basic?'Current force':'Now · Baseline A';
     const pBtn=document.querySelector('[data-series=p]');
     pBtn.hidden=basic;$('diff').hidden=basic;
     for(const btn of all('[data-series]')){mode[btn.dataset.series]=true;btn.setAttribute('aria-pressed',true)}
@@ -220,7 +220,7 @@
     multi=val;difference=delta;
     $('multi').setAttribute('aria-pressed',val&&!delta);$('single').setAttribute('aria-pressed',!val);
     $('diff').setAttribute('aria-pressed',delta);$('legends').hidden=delta;$('deltaKey').hidden=!delta;
-    $('axisTitle').textContent=delta?'修正量 (N)':'牵引阻力 (N)';
+    $('axisTitle').textContent=delta?'Adjustment (N)':'Draft force (N)';
     render();
   }
   $('diff').onclick=()=>setMode(true,true);
@@ -235,7 +235,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   for(const el of all('[data-series]'))el.onclick=()=>{
     const k=el.dataset.series;
-    if(mode[k]&&Object.keys(mode).filter(j=>mode[j]&&(!source.baseline||j!=='p')).length===1){toast('至少保留一条曲线');return}
+    if(mode[k]&&Object.keys(mode).filter(j=>mode[j]&&(!source.baseline||j!=='p')).length===1){toast('Keep at least one series visible.');return}
     mode[k]=!mode[k];el.setAttribute('aria-pressed',mode[k]);hideHint();draw();
   };
   const exportRows=()=>{
@@ -246,32 +246,32 @@
     }
     return lines.join('\r\n');
   };
-  $('export').onclick=()=>{save(exportRows(),(source.baseline?'A-':'M1101-')+(source.sim?'demo':'segment-'+(source.id??1))+'.csv');toast('已生成当前段预测表')};
+  $('export').onclick=()=>{save(exportRows(),(source.baseline?'A-':'M1101-')+(source.sim?'demo':'segment-'+(source.id??1))+'.csv');toast('CSV ready for this segment.')};
   function openDialog(type){
     pause();importID++;cancelWorker();
     const help=type==='help';$('helpBox').hidden=!help;$('importBox').hidden=help;
-    $('dlgTitle').textContent=help?'模型与数据说明':'导入本地文件';
+    $('dlgTitle').textContent=help?'Model and data':'Import CSV';
     $('weightBox').hidden=!!bundle;
     $('packDetails').open=false;
-    $('weightText').textContent='仅供持有私有预测包的用户使用。访客可直接使用方法 A，示例已包含 M1101 的预测。';
-    $('importStatus').textContent=bundle?'已在本页载入私有包，当前可运行 M1101。刷新会清除本页数据。':'只选 CSV 可用方法 A 做基线分析。数据在浏览器内处理，无需上传。';
-    $('where').textContent='示例信号由程序合成，M1101 的预测已提前计算。新 CSV 默认采用方法 A。私有预测包仅在当前页面有效。';
-    $('file').value='';$('params').value='';$('error').textContent='';$('fileLabel').textContent='选择 CSV 文件';$('go').disabled=false;
+    $('weightText').textContent='Only needed to run M1101 on your own data. The examples already include its forecasts.';
+    $('importStatus').textContent=bundle?'M1101 is ready. Refresh the page to clear the package and imported data.':'Choose a CSV to run Baseline A. Your data stays in this browser.';
+    $('where').textContent='The examples include precomputed M1101 forecasts. New files use Baseline A unless you load a private package for this session.';
+    $('file').value='';$('params').value='';$('error').textContent='';$('fileLabel').textContent='Choose CSV file';$('go').disabled=false;
     $('modal').showModal();
   }
   $('import').onclick=()=>openDialog('files');$('about').onclick=()=>openDialog('help');$('dismiss').onclick=()=>$('modal').close();
   $('modal').onclose=()=>{if(!$('modal').open){importID++;cancelWorker()}};
-  $('file').onchange=()=>{$('fileLabel').textContent=$('file').files[0]?.name||'选择 CSV 文件'};
-  $('params').onchange=()=>{$('weightText').textContent=$('params').files[0]?.name||'可选私有预测包'};
+  $('file').onchange=()=>{$('fileLabel').textContent=$('file').files[0]?.name||'Choose CSV file'};
+  $('params').onchange=()=>{$('weightText').textContent=$('params').files[0]?.name||'Optional private package'};
   $('sampleDownload').onclick=()=>save('time_s,force_N\r\n'+DEMOS[0].f.map((v,j)=>[(j/20).toFixed(2),v].join(',')).join('\r\n'),'example.csv');
   $('go').onclick=async()=>{
     const job=++importID;
     const file=$('file').files[0];let pack=bundle;
     $('go').disabled=true;
     try{
-      if(!file)throw Error('请先选择一个 CSV 文件。');
-      if(file.size>64*1024*1024)throw Error('浏览器单次读取上限为 64 MiB，请按连续作业段拆分后导入。');
-      $('error').textContent='正在读取文件…';
+      if(!file)throw Error('Choose a CSV file first.');
+      if(file.size>64*1024*1024)throw Error('This file exceeds 64 MiB. Split it into continuous segments and try again.');
+      $('error').textContent='Reading CSV…';
       const segs=ForceCSV.parse(await file.text());
       const isExample=segs.length===1&&DEMOS.find(o=>o.f.length===segs[0].f.length&&o.f.every((v,j)=>v===segs[0].f[j]));
       const selected=$('params').files[0];
@@ -280,7 +280,7 @@
       if(isExample){
         segs[0].p=isExample.p;segs[0].sim=true;
       }else if(pack){
-        $('error').textContent='正在本地预测…';
+        $('error').textContent='Running forecast locally…';
         await predictLocal(pack,segs);
       }else{
         for(const seg of segs){seg.baseline=true;seg.p=seg.f.slice(99)}
@@ -290,7 +290,7 @@
       if(db.at(-1).segs){db.pop();$('source').remove($('source').length-1)}
       db.push({label:file.name,segs});
       $('source').add(new Option(file.name,db.length-1,true,true));
-      selectSource();$('modal').close();toast('已载入 '+segs.length+' 个有效连续段');
+      selectSource();$('modal').close();toast('Loaded '+segs.length+(segs.length===1?' segment.':' segments.'));
     }catch(e){if(job===importID)$('error').textContent=e.message}
     finally{if(job===importID)$('go').disabled=false}
   };
@@ -299,7 +299,7 @@
     let a=0,p=0;
     for(let j=0;j<n;j++){a+=Math.abs(d.f[j+99]-d.f[j+119]);p+=Math.abs(d.p[j]-d.f[j+119])}
     const el=document.createElement('article');el.className='panel exampleRow';
-    el.innerHTML='<h2>'+d.label+'</h2><div><span>方法 A · MAE</span><strong>'+num(a/n)+' N</strong></div><div><span>M1101 · MAE</span><strong>'+num(p/n)+' N</strong></div><div><span>平均少错</span><strong class="'+(p<=a?'pos':'neg')+'">'+signed((a-p)/n)+' N</strong></div><button class="button">回放这段</button>';
+    el.innerHTML='<h2>'+d.label+'</h2><div><span>Baseline A · MAE</span><strong>'+num(a/n)+' N</strong></div><div><span>M1101 · MAE</span><strong>'+num(p/n)+' N</strong></div><div><span>MAE reduction</span><strong class="'+(p<=a?'pos':'neg')+'">'+signed((a-p)/n)+' N</strong></div><button class="button">Replay</button>';
     el.querySelector('button').onclick=()=>{$('source').value=i;selectSource();setMode(true);location.hash='play'};
     $('examples').append(el);
   }

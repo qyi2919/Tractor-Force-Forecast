@@ -1,44 +1,48 @@
-# FieldLab · 电动拖拉机牵引阻力预测
+# FieldLab · Electric Tractor Draft Force Forecasting
 
-**[打开交互演示](https://qyi2919.github.io/Tractor-Force-Forecast/)**　·　[研究过程](https://qyi2919.github.io/Tractor-Force-Forecast/#journey)　·　[示例评估](https://qyi2919.github.io/Tractor-Force-Forecast/#results)　·　[下载示例 CSV](https://qyi2919.github.io/Tractor-Force-Forecast/example.csv)
+**[Open Forecast](https://qyi2919.github.io/Tractor-Force-Forecast/)** · [Research](https://qyi2919.github.io/Tractor-Force-Forecast/#journey) · [Evaluation](https://qyi2919.github.io/Tractor-Force-Forecast/#results) · [Download sample CSV](https://qyi2919.github.io/Tractor-Force-Forecast/example.csv)
 
-拖拉机当前受到的阻力是 4,000 N，一秒后还会是 4,000 N 吗？拖动时间轴，看看保持当前值的方法 A 与单变量预测模型 M1101 在不同负载下各自偏差多少。
+If a tractor needs 4,000 N to pull an implement now, how much force will it need one second from now? **Baseline A** predicts 4,000 N. **M1101** uses the last 100 draft force readings to forecast the same instant. FieldLab lets you replay both forecasts and see when each comes closer to the observed force.
 
-[![FieldLab 的预测回放、时间轴和误差对比](docs/homepage.png)](https://qyi2919.github.io/Tractor-Force-Forecast/)
+[![FieldLab showing the forecast, replay timeline and error comparison](docs/homepage.png)](https://qyi2919.github.io/Tractor-Force-Forecast/)
 
-## 试用
+## Explore a forecast
 
-1. 在“阻力回放”中选择负载起伏、平稳牵引或入土与抬升。三组信号均为合成示例，M1101 的结果已预先计算。
-2. 在“单次预测”中查看当前点和一秒后的目标点。切换到“连续对比”查看整段趋势。橙色虚线代表方法 A，蓝线代表 M1101。
-3. 两条线重叠时点“修正量”。零线上方表示模型调高了预测。调高多少与预测是否更准是两个问题。
-4. “导出结果”保存当前段预测、对应观测和两种方法的绝对误差。
+1. Choose **Varying load**, **Steady pull** or **Engagement and lift**. Each example pairs a 60-second synthetic signal with precomputed M1101 forecasts.
+2. Drag the timeline in **Single forecast** to inspect one prediction. Switch to **Comparison** to follow successive forecasts over time. The dashed orange line shows Baseline A and the blue line shows M1101.
+3. When the lines overlap, select **Adjustment**. A positive value means M1101 predicted a higher force than Baseline A. Check **Evaluation** to see whether the adjustment reduced the average error.
+4. Use **Export CSV** to save forecasts, observations and absolute errors for the selected segment.
 
-## 导入自己的数据
+## Import your own data
 
-| 数据来源 | 可用功能 |
+Select **Import CSV** and choose a UTF-8 file up to 64 MiB. Use the header `time_s,force_N` for time in seconds and draft force in newtons. FieldLab also accepts a single column of force readings without a header, sampled at 20 Hz.
+
+| Input | Available analysis |
 | --- | --- |
-| 三个内置示例或原样的示例 CSV | 回放、比较 A 和 M1101、计算误差、导出 |
-| 自有 CSV | 在浏览器内运行方法 A、回放实测值、分析误差、导出 |
-| 自有 CSV 与匹配的私有预测包 | 在本地运行 M1101 并与 A 比较。私有包不随仓库分发 |
+| Built-in examples or the unchanged sample CSV | Replay, compare and score both methods |
+| Your own CSV | Run Baseline A, replay measurements and score the forecasts |
+| Your own CSV and a compatible private prediction package | Run M1101 locally and compare it with Baseline A |
 
-使用 UTF-8 CSV，推荐表头为 `time_s,force_N`。时间单位为秒，阻力单位为牛顿。支持按 20 Hz 采样的无表头单列阻力值。单个文件不超过 64 MiB，多个连续段可单独选择。未运行 M1101 时，导出表中对应列为空。
+The app starts a new segment when the sampling interval departs from 0.05 seconds, the segment ID changes or the shortest angular distance between successive headings exceeds 45°. You can select each segment separately. Segments with fewer than 100 readings are skipped.
 
-- 相邻点间隔 0.05 秒。时间不连续、段号改变或相邻航向角的最小夹角超过 45° 时重新分段。少于 100 点的段不参与预测。
-- 每次输入同段最近 100 个阻力值，首末相差 4.95 秒。预测当前时刻后第 20 个采样点。每段满 120 点开始评分，最后 20 个预测没有配对观测。
-- 误差采用 MAE，即平均绝对误差。“平均少错”等于 A 的 MAE 减去 M1101 的 MAE，正值表示模型更准。相邻窗口大量重叠。
+## Read the results
 
-## 运行与检查
+- Each **forecast window** contains 100 consecutive readings from one segment. At 20 Hz, the first and last readings are 4.95 seconds apart. A window ending at 10.00 seconds predicts the force at 11.00 seconds.
+- FieldLab can **score the first forecast** after 120 readings. It leaves the error cells blank for forecasts beyond the end of a segment, up to 20 per segment. M1101 columns also stay blank when only Baseline A runs.
+- Lower **mean absolute error (MAE)** indicates closer forecasts. Subtracting M1101 MAE from Baseline A MAE gives the average error reduction in newtons. Adjacent windows overlap heavily and should not be counted as independent trials.
 
-网页由 HTML、CSS 和原生 JavaScript 组成，无需安装前端依赖。克隆仓库后在根目录运行以下命令。
+## Run locally
+
+FieldLab uses HTML, CSS and plain JavaScript. From the repository root, start a local server with Python.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-打开 [本地网页](http://127.0.0.1:8000/)。运行 `python3 tests/check.py` 可检查静态资源、时间窗和三组示例的 MAE。CSV 解析测试可在 JavaScriptCore 命令行中用 `jsc csv.js tests/csv.js` 执行。
+Open [FieldLab on localhost](http://127.0.0.1:8000/). Run `python3 tests/check.py` to verify static assets, sample windows and example scores. If you have the JavaScriptCore shell, run `jsc csv.js tests/csv.js` to test the CSV parser.
 
-## 公开范围
+## Privacy and scope
 
-页面在当前浏览器内处理所选文件，不向服务器发送 CSV 或预测包。私有包按固定版本校验，刷新页面后需要重新选择。原始田间记录、训练代码、核心推理实现、模型权重及内部实验报告均未发布。
+The browser processes selected files locally. The app does not upload CSV files or prediction packages. It checks the private package against the supported version before use. Reloading the page clears the selection.
 
-本页面用于展示时序预测和评价流程。示例数值仅描述合成信号，不能代表田间成绩或用于实车控制。
+This public demo excludes field records, internal reports, training code, the M1101 inference implementation, model weights and the private prediction package. Example scores describe synthetic signals only. Do not use this demo to control equipment.

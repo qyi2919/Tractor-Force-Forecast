@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; worker-src blob:; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#103e34"><meta name="description" content="电动拖拉机牵引阻力预测。回放 20 Hz 时序数据，用过去 100 点预测 1 秒后阻力，对比方法 A 与 M1101。">
-<title>FieldLab · 电动拖拉机牵引阻力预测</title>
+<meta name="theme-color" content="#103e34"><meta name="description" content="Explore one-second draft force forecasts for an electric tractor. Replay 20 Hz data, compare Baseline A with M1101 and analyze a local CSV.">
+<title>FieldLab · Electric Tractor Draft Force Forecasting</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%230f5440'/%3E%3Cpath d='M8 28c5-8 13-14 24-16M15 30c5-5 10-9 17-11M24 30c2-2 5-3 8-4M8 12l9 2M8 18l5 2' fill='none' stroke='%23cbf475' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="./styles.css?v=c95104e54ced">
+<link rel="stylesheet" href="./styles.css?v=453cd5fe3120">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -23,13 +23,13 @@
 </defs></svg>
 <header><div class="wrap top">
 <a class="brand" href="#play"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#0f5440"/><g fill="none" stroke="#cbf475" stroke-width="2.8" stroke-linecap="round"><path d="M8 28c5-8 13-14 24-16M15 30c4-5 10-9 17-11M24 30c2-2 5-3 8-4"/><path d="M8 12c4 0 7 1 9 2M8 18l3 1"/></g></svg><span>FieldLab</span></a>
-<nav id="nav" aria-label="主导航"><a href="#play">预测演示</a><a href="#journey">研究过程</a><a href="#results">示例评估</a></nav>
+<nav id="nav" aria-label="Main navigation"><a href="#play">Forecast</a><a href="#journey">Research</a><a href="#results">Evaluation</a></nav>
 <a id="git" href="https://github.com/qyi2919/Tractor-Force-Forecast" target="_blank" rel="noreferrer">GitHub <svg class="ico"><use href="#ext"/></svg></a>
 </div></header>
 <main class="wrap">
 <section id="play">
-<div class="heading"><div><h1>电动拖拉机牵引阻力预测</h1><div class="sub"><span id="sourceFlag"></span><span>20 Hz 采样</span><span>100 点历史窗口</span></div></div>
-<div class="tools"><button id="export" class="button"><svg class="ico"><use href="#down"/></svg>导出结果</button><button id="import" class="button primary"><svg class="ico"><use href="#up"/></svg>导入 CSV</button></div></div>
+<div class="heading"><div><h1>Electric Tractor Draft Force Forecasting</h1><div class="sub"><span id="sourceFlag"></span><span>20 Hz</span><span>100-sample window</span></div></div>
+<div class="tools"><button id="export" class="button"><svg class="ico"><use href="#down"/></svg>Export CSV</button><button id="import" class="button primary"><svg class="ico"><use href="#up"/></svg>Import CSV</button></div></div>
 <div class="hero">
 <svg class="contours" viewBox="0 0 620 200" preserveAspectRatio="none" aria-hidden="true" id="contours"></svg>
 <div class="tractor"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 180" fill="none">
@@ -138,56 +138,77 @@
   </g>
 </svg>
 </div>
-<div class="reading"><div class="metricCaption"><b id="modelName">M1101</b>1 秒后预测</div><div class="value"><strong id="estimate">—</strong> N</div><div id="change"></div></div>
-<div class="other"><div><span id="nowLabel">当前阻力 · 方法 A</span><b id="nowVal">—</b> N</div><div><span id="targetLabel">1 秒后实测</span><b id="futureVal">—</b> N</div></div>
+<div class="reading"><div class="metricCaption"><b id="modelName">M1101</b>1 s ahead</div><div class="value"><strong id="estimate">—</strong> N</div><div id="change"></div></div>
+<div class="other"><div><span id="nowLabel">Now · Baseline A</span><b id="nowVal">—</b> N</div><div><span id="targetLabel">Observed at +1 s</span><b id="futureVal">—</b> N</div></div>
 </div>
 <div class="panel timeline">
-<div class="sectionTitle"><div class="titleGroup"><h2>阻力回放</h2><label class="select"><svg class="ico"><use href="#db"/></svg><select id="source" aria-label="选择回放数据"></select><svg class="ico"><use href="#chev"/></svg></label><label class="select" id="segLabel" hidden><select id="seg" aria-label="选择连续段"></select><svg class="ico"><use href="#chev"/></svg></label></div>
-<div class="segmented"><button id="single" aria-pressed="true">单次预测</button><button id="multi" aria-pressed="false">连续对比</button><button id="diff" aria-pressed="false">修正量</button></div></div>
-<div class="legend"><span id="axisTitle">牵引阻力 (N)</span><div id="deltaKey" hidden><span>橙色 · 零线</span><span>蓝色 · M1101 减方法 A</span></div><div id="legends"><button data-series="y" aria-pressed="true"><i class="actual"></i><span id="legendY">实测阻力</span></button><button data-series="a" aria-pressed="true"><i class="method"></i>方法 A</button><button data-series="p" aria-pressed="true"><i class="prediction"></i>M1101</button></div></div>
-<div class="plot" id="plot"><svg id="chart" role="img" aria-label="阻力与时间关系图"></svg><div id="hint" hidden></div></div>
-<div class="controls"><button type="button" class="step flip" id="prev" aria-label="上一采样点"><svg class="ico"><use href="#next"/></svg></button>
-<button id="toggle" aria-label="开始回放"><svg class="ico" viewBox="0 0 24 24"><path id="playIcon" d="M7 4 20 12 7 20Z" fill="currentColor"/></svg></button>
-<button type="button" class="step" id="nextBtn" aria-label="下一采样点"><svg class="ico"><use href="#next"/></svg></button>
-<output id="clock"></output><input type="range" id="seek" aria-label="当前时刻" min="99" max="1200" value="251" step="1"><span id="duration"></span>
-<label class="select speed"><select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><svg class="ico"><use href="#chev"/></svg></label></div>
+<div class="sectionTitle"><div class="titleGroup"><h2>Replay</h2><label class="select"><svg class="ico"><use href="#db"/></svg><select id="source" aria-label="Data source"></select><svg class="ico"><use href="#chev"/></svg></label><label class="select" id="segLabel" hidden><select id="seg" aria-label="Segment"></select><svg class="ico"><use href="#chev"/></svg></label></div>
+<div class="segmented"><button id="single" aria-pressed="true">Single forecast</button><button id="multi" aria-pressed="false">Comparison</button><button id="diff" aria-pressed="false">Adjustment</button></div></div>
+<div class="legend"><span id="axisTitle">Draft force (N)</span><div id="deltaKey" hidden><span>Zero line</span><span>M1101 − Baseline A</span></div><div id="legends"><button data-series="y" aria-pressed="true"><i class="actual"></i><span id="legendY">Observed</span></button><button data-series="a" aria-pressed="true"><i class="method"></i>Baseline A</button><button data-series="p" aria-pressed="true"><i class="prediction"></i>M1101</button></div></div>
+<div class="plot" id="plot"><svg id="chart" role="img" aria-label="Draft force in newtons over time"></svg><div id="hint" hidden></div></div>
+<div class="controls"><button type="button" class="step flip" id="prev" aria-label="Previous sample"><svg class="ico"><use href="#next"/></svg></button>
+<button id="toggle" aria-label="Play"><svg class="ico" viewBox="0 0 24 24"><path id="playIcon" d="M7 4 20 12 7 20Z" fill="currentColor"/></svg></button>
+<button type="button" class="step" id="nextBtn" aria-label="Next sample"><svg class="ico"><use href="#next"/></svg></button>
+<output id="clock"></output><input type="range" id="seek" aria-label="Current time" min="99" max="1200" value="251" step="1"><span id="duration"></span>
+<label class="select speed"><select id="rate" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><svg class="ico"><use href="#chev"/></svg></label></div>
 <div class="note" id="plotNote"></div>
 </div>
-<div class="panel comparison"><div class="sectionTitle"><h2>当前段预测误差</h2><span id="count"></span></div><div id="metrics"></div><p class="note" id="warning"></p></div>
+<div class="panel comparison"><div class="sectionTitle"><h2>Forecast error</h2><span id="count"></span></div><div id="metrics"></div><p class="note" id="warning"></p></div>
 </section>
 <section id="journey" hidden>
-<div class="heading"><div><h1>从阻力记录到 1 秒预测</h1><p>电动拖拉机作业时，能否利用刚刚测到的阻力，提前判断下一秒的负载？</p></div></div>
-<div class="journeygrid"><aside id="filters"><a href="#play" class="button primary">回放示例</a><a href="#results" class="button">对比误差</a></aside><div id="stages">
-<article class="stage panel"><strong>01</strong><div><h2>把作业记录分成连续段</h2><p>采样频率为 20 Hz，每 0.05 秒记录一次。按时间顺序分段，训练、验证和测试各自使用不同的数据。遇到时间断点，重新积累历史。</p></div></article>
-<article class="stage panel"><strong>02</strong><div><h2>明确预测时刻</h2><p>每次取最近 100 个阻力值。如果当前是 10 秒，就看从 5.05 秒到 10 秒的历史，预测 11 秒的阻力。11 秒的观测值留到评分时才用。</p></div></article>
-<article class="stage panel"><strong>03</strong><div><h2>建立一个可以比较的基线</h2><p>方法 A 假设下一秒阻力保持不变。当前测到 4,000 N，它就预测 4,000 N。对阻力变化缓慢的片段，这个简单方法往往很有竞争力。</p></div></article>
-<article class="stage panel"><strong>04</strong><div><h2>对比不同模型</h2><p>从岭回归到循环网络、时序卷积和树模型，逐步比较输入变量和预测方式。最后回到单变量条件，用相同窗口、相同预测时长进行消融，选定 M1101。</p></div></article>
-<article class="stage panel"><strong>05</strong><div><h2>锁定模型，再评价</h2><p>固定模型后，用留出的记录核对误差。分开看剧烈变化和平稳时段，也测量单个窗口的推理时间。下方演示只用合成信号，便于独立体验这套评价方法。</p><a class="more" href="#results">查看示例评估 →</a></div></article>
+<div class="heading"><div><h1>Forecasting one second ahead</h1>
+<p>Can the last 100 draft force readings tell us how much force a tractor will need to pull its implement one second from now?</p></div></div>
+<div class="journeygrid">
+<aside id="filters"><a href="#play" class="button primary">Open forecast</a><a href="#results" class="button">Compare errors</a></aside>
+<div id="stages">
+<article class="stage panel"><strong>01</strong><div><h2>Separate continuous runs</h2>
+<p>The sensor records draft force 20 times per second. We kept the readings in time order and used separate segments for training, validation and testing. After a gap, we started a new window.</p></div></article>
+<article class="stage panel"><strong>02</strong><div><h2>Set the forecast horizon</h2>
+<p>At 10.00 s, the model sees the 100 readings from 5.05 s through 10.00 s. It predicts the force at 11.00 s. We use the reading at 11.00 s to check the forecast.</p></div></article>
+<article class="stage panel"><strong>03</strong><div><h2>Start with a baseline</h2>
+<p>Baseline A assumes the force stays constant. If the current reading is 4,000 N, the forecast is 4,000 N. This simple rule can be hard to beat when the load changes slowly.</p></div></article>
+<article class="stage panel"><strong>04</strong><div><h2>Compare models under the same conditions</h2>
+<p>We tested ridge regression, recurrent networks, temporal convolution and tree models. For the final comparison, we used draft force alone and kept the input window and forecast horizon fixed. We tested which components helped and selected M1101.</p></div></article>
+<article class="stage panel"><strong>05</strong><div><h2>Evaluate the final model</h2>
+<p>After fixing the model, we checked its forecasts on held-out records, compared errors during steady loads and sudden changes, and timed individual forecasts. The public examples use synthetic signals to illustrate how we scored the results.</p>
+<a class="more" href="#results">Explore the examples →</a></div></article>
 </div></div></section>
 <section id="results" hidden>
-<div class="heading"><div><h1>三种负载下的示例评估</h1><p>每段为 60 秒合成信号，共 1,201 个点，包含 1,082 个可评分窗口。以下数字只描述示例表现。</p></div></div>
+<div class="heading"><div><h1>Forecast accuracy by load</h1>
+<p>Each 60-second synthetic example contains 1,201 readings and 1,082 scored forecasts. These scores describe only the examples.</p></div></div>
 <div id="examples"></div>
 <div class="pair">
-<div class="panel"><h2>怎样判断预测更准？</h2><p>MAE 是平均绝对误差，单位为牛顿，越小越好。“平均少错”用方法 A 的 MAE 减去 M1101 的 MAE。正数表示 M1101 平均更准，负数表示方法 A 更准。</p><p>相邻窗口共享大部分历史，不能当作互相独立的实验。</p></div>
-<div class="panel"><h2>两条线挤在一起怎么办？</h2><p>点“回放这段”，再切换到“修正量”。蓝线表示 M1101 相对当前阻力改动了多少，橙色是零线。修正幅度大不代表预测更准。</p><p>想查看每个点的误差，可以在预测演示页点“导出结果”。</p></div></div></section>
-<footer><span>FieldLab &nbsp; / &nbsp; M1101 &nbsp; v1.0</span><button id="about"><svg class="ico"><use href="#info"/></svg>模型与数据说明</button></footer>
+<div class="panel"><h2>Which forecast is closer?</h2>
+<p>Mean absolute error (MAE) measures how far forecasts miss the target on average, in newtons. Lower is better.</p>
+<p>MAE reduction equals Baseline A’s MAE minus M1101’s MAE. Positive values favor M1101. Negative values favor Baseline A.</p>
+<p>Adjacent windows share 99 of their 100 readings, so they are not independent trials.</p></div>
+<div class="panel"><h2>What if the lines overlap?</h2>
+<p>Select <strong>Replay</strong> for an example, then <strong>Adjustment</strong>. The blue line shows how much M1101 changes the baseline forecast. The orange line marks zero adjustment.</p>
+<p>Use <strong>Export CSV</strong> on the Forecast page to inspect each prediction and its absolute error.</p></div></div></section>
+<footer><span>FieldLab &nbsp; / &nbsp; M1101 &nbsp; v1.0</span><button id="about"><svg class="ico"><use href="#info"/></svg>Model and data</button></footer>
 </main>
-<dialog id="modal"><div class="dialogTitle"><h2 id="dlgTitle">导入本地文件</h2><button aria-label="关闭" id="dismiss"><svg class="ico"><use href="#cross"/></svg></button></div>
+<dialog id="modal"><div class="dialogTitle"><h2 id="dlgTitle">Import CSV</h2><button aria-label="Close" id="dismiss"><svg class="ico"><use href="#cross"/></svg></button></div>
 <div id="importBox">
 <p id="importStatus"></p>
-<label class="file"><svg class="ico"><use href="#up"/></svg><span id="fileLabel">选择 CSV 文件</span><input id="file" type="file" accept=".csv,text/csv"></label>
-<p>推荐表头 <code>time_s,force_N</code>，时间单位为秒，牵引阻力单位为牛顿。也支持原始传感器 CSV 或无表头的单列阻力值。每 0.05 秒一个点，连续至少 100 个点。</p>
-<button class="more" id="sampleDownload">下载合成示例 CSV <svg class="ico"><use href="#down"/></svg></button>
+<label class="file"><svg class="ico"><use href="#up"/></svg><span id="fileLabel">Choose CSV file</span><input id="file" type="file" accept=".csv,text/csv"></label>
+<p>Use <code>time_s,force_N</code> for seconds and newtons, or a single column of force values without a header. Include at least 100 consecutive samples spaced 0.05 seconds apart.</p>
+<button class="more" id="sampleDownload">Download sample CSV <svg class="ico"><use href="#down"/></svg></button>
 <p id="error" role="status" aria-live="polite"></p>
-<details id="packDetails"><summary>使用私有预测包（可选）</summary><div id="weightBox"><label class="file">选择本机预测包 JSON<input type="file" accept=".json" id="params"></label><p id="weightText"></p></div></details>
-<button class="button primary" id="go">开始预测</button>
+<details id="packDetails"><summary>Use a private prediction package (optional)</summary><div id="weightBox"><label class="file">Choose package file (.json)<input type="file" accept=".json" id="params"></label><p id="weightText"></p></div></details>
+<button class="button primary" id="go">Run forecast</button>
 </div>
 <div id="helpBox" hidden>
-<h3>用哪些值预测？</h3><p>每次只读同一段内最近的 100 个阻力值，预测 1 秒后的阻力。方法 A 沿用当前值。M1101 是本项目选出的单变量模型。未来实测值只在回放和评分时出现。</p><h3>怎么看图？</h3><p>单次预测显示当前时刻与 1 秒后的预测点。两条预测线只连接两端。连续对比把每个预测画在目标时刻，可以点图例逐条隐藏曲线。切换到“修正量”可放大两种方法的差值。最后 20 点可能没有未来实测，因此不计入误差。</p>
-<h3>演示范围</h3><p>公开版展示合成序列和示例预测，原始作业记录、模型与内部实验结果均未公开。请勿将演示结果用于实车控制。</p><p id="where"></p>
+<h3>What does the model use?</h3>
+<p>M1101 uses the last 100 draft force readings from one continuous segment to predict the force one second ahead. Baseline A repeats the current reading. Future observations appear only in playback and scoring.</p>
+<h3>How do I read the chart?</h3>
+<p><strong>Single forecast</strong> connects the current reading to each prediction. <strong>Comparison</strong> plots forecasts at their target times. Select a legend entry to hide or show a line. <strong>Adjustment</strong> shows M1101 minus Baseline A.</p>
+<p>The final 20 forecasts in a segment have no matching observations, so they do not contribute to the error.</p>
+<h3>Data and scope</h3>
+<p>The public demo excludes field records, the model and internal test results. Do not use it to control equipment.</p>
+<p id="where"></p>
 </div></dialog>
 <div role="status" id="toast" hidden></div>
-<script src="./demo.js?v=916b5d24edb0"></script>
-<script src="./csv.js?v=d2763caad520"></script>
-<script src="./app.js?v=65fca81bdcfd"></script>
+<script src="./demo.js?v=9830d6d6d65f"></script>
+<script src="./csv.js?v=d32161c729e4"></script>
+<script src="./app.js?v=835f0a8370ac"></script>
 </body></html>

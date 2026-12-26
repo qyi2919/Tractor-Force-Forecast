@@ -8,6 +8,9 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 index = (root / "index.html").read_text(encoding="utf-8")
+assert '<html lang="en">' in index
+for file in ("index.html", "README.md", "app.js", "demo.js", "csv.js", "styles.css"):
+    assert not re.search(r"[\u3400-\u9fff\u3000-\u303f]", (root / file).read_text(encoding="utf-8")), file
 for file, digest in re.findall(r'"\./([\w.-]+)\?v=([0-9a-f]{12})"', index):
     assert hashlib.sha256((root / file).read_bytes()).hexdigest()[:12] == digest, file
 assert "globalThis.MODEL_PARAMS=" not in index and "globalThis.LOCAL_DATA=" not in index
@@ -17,7 +20,7 @@ def data(file, var):
     return json.loads(re.search(r"globalThis\." + var + r"\s*=\s*([^;]+);", s, re.S)[1])
 
 examples = data("demo.js", "DEMOS")
-assert len(examples) == 3
+assert [e["label"] for e in examples] == ["Varying load", "Steady pull", "Engagement and lift"]
 for e in examples:
     assert len(e["f"]) == 1201 and len(e["p"]) == len(e["f"]) - 99
     assert all(math.isfinite(x) for x in e["f"] + e["p"])
