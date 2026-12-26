@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; worker-src blob:; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#103e34"><meta name="description" content="电动拖拉机牵引阻力预测。回放 20 Hz 时序数据，用过去 100 点预测 1 秒后阻力，对比方法 A 与 M1101。">
+<title>FieldLab · 电动拖拉机牵引阻力预测</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%230f5440'/%3E%3Cpath d='M8 28c5-8 13-14 24-16M15 30c5-5 10-9 17-11M24 30c2-2 5-3 8-4M8 12l9 2M8 18l5 2' fill='none' stroke='%23cbf475' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles.css?v=c95104e54ced">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="M5 5 15 12 5 19Z" fill="currentColor" stroke="none"/><path d="M18 5v14" stroke-width="2.3"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v.15"/></symbol>
+<symbol id="db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></symbol>
+<symbol id="ext" viewBox="0 0 24 24"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4M10 14 20 4m-7 0h7v7"/></symbol>
+</defs></svg>
+<header><div class="wrap top">
+<a class="brand" href="#play"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#0f5440"/><g fill="none" stroke="#cbf475" stroke-width="2.8" stroke-linecap="round"><path d="M8 28c5-8 13-14 24-16M15 30c4-5 10-9 17-11M24 30c2-2 5-3 8-4"/><path d="M8 12c4 0 7 1 9 2M8 18l3 1"/></g></svg><span>FieldLab</span></a>
+<nav id="nav" aria-label="主导航"><a href="#play">预测演示</a><a href="#journey">研究过程</a><a href="#results">示例评估</a></nav>
+<a id="git" href="https://github.com/qyi2919/Tractor-Force-Forecast" target="_blank" rel="noreferrer">GitHub <svg class="ico"><use href="#ext"/></svg></a>
+</div></header>
+<main class="wrap">
+<section id="play">
+<div class="heading"><div><h1>电动拖拉机牵引阻力预测</h1><div class="sub"><span id="sourceFlag"></span><span>20 Hz 采样</span><span>100 点历史窗口</span></div></div>
+<div class="tools"><button id="export" class="button"><svg class="ico"><use href="#down"/></svg>导出结果</button><button id="import" class="button primary"><svg class="ico"><use href="#up"/></svg>导入 CSV</button></div></div>
+<div class="hero">
+<svg class="contours" viewBox="0 0 620 200" preserveAspectRatio="none" aria-hidden="true" id="contours"></svg>
+<div class="tractor"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 480 180" fill="none">
+  <defs>
+    <linearGradient id="tr-glass" x2=".75" y2="1">
+      <stop stop-color="#d0f6df"/><stop offset="1" stop-color="#649f8b"/>
+    </linearGradient>
+    <linearGradient id="tr-paint" x2=".14" y2="1">
+      <stop stop-color="#d9f992"/><stop offset="1" stop-color="#aadc5c"/>
+    </linearGradient>
+    <linearGradient id="tr-beam">
+      <stop stop-color="#ebffcc" stop-opacity=".25"/><stop offset="1" stop-color="#f0ffcc" stop-opacity="0"/>
+    </linearGradient>
+    <g id="tr-segment">
+      <path d="M-6-46l2-6h9l2 6-6 6h-6Z" fill="#092723"/>
+      <path d="M-5-46l2-5h7l1 3h-7l-1 2Z" fill="#669887"/>
+      <path d="M4-46l-5 6" stroke="#41695f" stroke-width="2.8"/>
+    </g>
+    <g id="tr-quadrant">
+      <use xlink:href="#tr-segment"/>
+      <use xlink:href="#tr-segment" transform="rotate(18)"/>
+      <use xlink:href="#tr-segment" transform="rotate(36)"/>
+      <use xlink:href="#tr-segment" transform="rotate(54)"/>
+      <use xlink:href="#tr-segment" transform="rotate(72)"/>
+    </g>
+    <g id="tr-wheel">
+      <circle r="47" fill="#082621"/>
+      <use xlink:href="#tr-quadrant"/>
+      <use xlink:href="#tr-quadrant" transform="rotate(90)"/>
+      <use xlink:href="#tr-quadrant" transform="rotate(180)"/>
+      <use xlink:href="#tr-quadrant" transform="rotate(270)"/>
+      <circle r="39" fill="#1e483e" stroke="#416d5d" stroke-width="1.2"/>
+      <circle r="35" stroke="#0c3029" stroke-width="4"/>
+      <circle r="29" fill="#c4ed6b" stroke="#082621" stroke-width="3"/>
+      <circle r="26.6" stroke="#e4ffad" stroke-width="1.6"/>
+      <circle r="22.5" fill="#67994d"/>
+      <circle cy="2" r="20.5" fill="#abdb5b"/>
+      <circle r="14.1" fill="#285043" stroke="#dafa94" stroke-width="1.3"/>
+      <circle r="10.3" stroke="#d9f2ca" stroke-width="3.6" stroke-dasharray="3.24 7.55"/>
+      <circle r="6.5" fill="#112e27" stroke="#8dbf98" stroke-width="1.2"/>
+      <circle r="3.5" fill="#70a888"/>
+    </g>
+    <g id="tr-share">
+      <path d="M0 0v20c0 9-5 15-12 17" stroke="#092923" stroke-width="9"/>
+      <path d="M0 0v18c0 8-4 14-10 17" stroke="#7dad96" stroke-width="4"/>
+      <path d="M-23 27c12 2 20 0 25-6 0 9-4 14-13 18l15 4-3 4h-16c-11-1-14-11-8-20Z" fill="#95caba" stroke="#0b332e" stroke-width="1.8"/>
+      <path d="M-24 28c14 3 20-1 25-6-4 10-12 12-22 12Z" fill="#def8d7"/>
+      <path d="M-23 40l24 5h-16Z" fill="#4c897b"/>
+      <rect x="-5" y="-5" width="10" height="11" rx="2" fill="#a8db65" stroke="#173e32" stroke-width="2"/>
+      <circle r="2.2" fill="#173e32"/>
+    </g>
+  </defs>
+  <path d="M42 164h399" stroke="#99ce9e" stroke-width="1.4" opacity=".65"/>
+  <path d="M76 167h309m12 0h29m-371 3h89m38 0h149" stroke="#a3d0ac" opacity=".35" stroke-linecap="round"/>
+  <ellipse cx="286" cy="163" rx="148" ry="3.4" fill="#072822" opacity=".72"/>
+  <path d="M25 155h30l10-3 13 4m-31-8h12m-1 13h70m7 0h18m-110 0h9" stroke="#b9e98a" stroke-width="1.7" stroke-linecap="round" opacity=".65"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M395 73l76-11v45l-76-24Z" fill="url(#tr-beam)"/>
+    <path d="M116 111l40-22 50-2m-53 28 45 1-43-26m7 40 37-10" stroke="#062620" stroke-width="7"/>
+    <path d="M115 110l41-22 48-2m-54 28 46 1m-39-25 23 16" stroke="#a4cbbb" stroke-width="2.8"/>
+    <path d="M136 114l16-31h7l10 32Z" fill="#80b866" stroke="#0d3028" stroke-width="2.3"/>
+    <path d="M151 103l5-12 4 12Z" fill="#173f34"/>
+    <circle cx="156" cy="87" r="2" fill="#11352a"/>
+    <path d="M72 108h100v9H72Z" fill="#7fbc62" stroke="#092d26" stroke-width="2"/>
+    <path d="M73 109h97" stroke="#ddfa9b" stroke-width="2"/>
+    <use xlink:href="#tr-share" x="87" y="113"/>
+    <use xlink:href="#tr-share" x="122" y="113"/>
+    <use xlink:href="#tr-share" x="157" y="113"/>
+    <path d="M201 67l10-46h81l17 43 9 28v22H201Z" fill="#0a2b26" stroke="#76a78c" stroke-width="2"/>
+    <path d="M206 65l8-38h23v38Zm38-38h44l15 43-7 9h-23l-29-18Z" fill="url(#tr-glass)"/>
+    <path d="M221 27h10l-20 38h-5zm39 0h14l-22 38-8-5v-6zm20 0h4l-23 43-4-3z" fill="#e4fddf" opacity=".43"/>
+    <path d="M244 43h7l6 15h12v5h-9v8h-9l-5-15Z" fill="#29584c"/>
+    <path d="M253 59h16" stroke="#0c332c" stroke-width="2.3"/>
+    <path d="M274 74l13-14m-6-5 12 10" stroke="#14382f" stroke-width="3.8"/>
+    <path d="M293 68l10-3 4 12h-17Z" fill="#295447"/>
+    <path d="M241 26v39m49-39 16 44" stroke="#567e69" stroke-width="1.7"/>
+    <path d="M202 22l7-9 31-3h45l15 5 3 8-101 2Z" fill="url(#tr-paint)" stroke="#0a3028" stroke-width="2"/>
+    <path d="M208 21l8-3 81-1 4 5Z" fill="#729f50"/>
+    <path d="M206 23h94" stroke="#082720" stroke-width="3"/>
+    <path d="M222 12v-2h12v2" stroke="#0e352e" stroke-width="3"/>
+    <rect x="224" y="5" width="8" height="6" rx="2" fill="#f9c964"/>
+    <path d="M211 17h9m68 0h8" stroke="#f6ffdb" stroke-width="3"/>
+    <path d="M290 32h17l5 6" stroke="#0b2824" stroke-width="3"/>
+    <rect x="309" y="36" width="8" height="13" rx="2" fill="#a8cdb4" stroke="#103328" stroke-width="2.3"/>
+    <path d="M188 90h112l14-14h71l10 29-8 13H188Z" fill="#183f35" stroke="#082923" stroke-width="4"/>
+    <path d="M247 76h44l10 9 9 22h-42Z" fill="#4a7a51"/>
+    <path d="M268 80h23l5 24h-14Z" fill="#8dba6a"/>
+    <path d="M292 108v28m19-28v28" stroke="#082a23" stroke-width="4.8"/>
+    <path d="M289 117h23m-23 10h23m-23 10h23" stroke="#8ab7a1" stroke-width="2.5"/>
+    <path d="M303 64c26-7 69-6 89 2l8 7-5 24-73 2-15-8Z" fill="url(#tr-paint)" stroke="#0a2c24" stroke-width="2.5"/>
+    <path d="M311 64c30-5 63-3 81 3" stroke="#e5ffa8" stroke-width="2.3"/>
+    <path d="M309 72l79 3 10-3-4 14-70 1-13-6Z" fill="#244a3d"/>
+    <path d="M317 76l21 1m-15 4 11 .5" stroke="#8ab88c" stroke-width="1.5"/>
+    <path d="M352 73l-4 6h5l-5 8 11-10h-5l3-4Z" fill="#e1ff99"/>
+    <path d="M382 74l16-1-1 7-9 1Z" fill="#f2ffdd"/>
+    <path d="M394 86h4l-2 12h-9Z" fill="#416b4c"/>
+    <path d="M384 99h21v13h-19Z" fill="#5b917d" stroke="#112f29" stroke-width="3"/>
+    <path d="M401 100v10m-5-10v10" stroke="#183b32" stroke-width="1.8"/>
+    <path d="M285 111l-10-28-18-19-20-8-28 2-21 10-9 13-8-3 12-19 24-10 32-2 23 8 21 22 10 34Z" fill="url(#tr-paint)" stroke="#0b3028" stroke-width="2.4"/>
+    <path d="M183 63l26-11 29-2 20 7" stroke="#ecffaf" stroke-width="2.1"/>
+    <path d="M176 68h8l-3 9h-9Z" fill="#ffeab3" stroke="#18372e" stroke-width="1.5"/>
+    <path d="M321 114c8-28 40-41 66-22l5 8c-27-14-54-3-62 17Z" fill="#93cb64" stroke="#0a2a24" stroke-width="3"/>
+    <path d="M332 98q25-22 53-6" stroke="#d4f997" stroke-width="2"/>
+    <use xlink:href="#tr-wheel" x="230" y="111"/>
+    <use xlink:href="#tr-wheel" transform="translate(362 128) scale(.67)"/>
+  </g>
+</svg>
+</div>
+<div class="reading"><div class="metricCaption"><b id="modelName">M1101</b>1 秒后预测</div><div class="value"><strong id="estimate">—</strong> N</div><div id="change"></div></div>
+<div class="other"><div><span id="nowLabel">当前阻力 · 方法 A</span><b id="nowVal">—</b> N</div><div><span id="targetLabel">1 秒后实测</span><b id="futureVal">—</b> N</div></div>
+</div>
+<div class="panel timeline">
+<div class="sectionTitle"><div class="titleGroup"><h2>阻力回放</h2><label class="select"><svg class="ico"><use href="#db"/></svg><select id="source" aria-label="选择回放数据"></select><svg class="ico"><use href="#chev"/></svg></label><label class="select" id="segLabel" hidden><select id="seg" aria-label="选择连续段"></select><svg class="ico"><use href="#chev"/></svg></label></div>
+<div class="segmented"><button id="single" aria-pressed="true">单次预测</button><button id="multi" aria-pressed="false">连续对比</button><button id="diff" aria-pressed="false">修正量</button></div></div>
+<div class="legend"><span id="axisTitle">牵引阻力 (N)</span><div id="deltaKey" hidden><span>橙色 · 零线</span><span>蓝色 · M1101 减方法 A</span></div><div id="legends"><button data-series="y" aria-pressed="true"><i class="actual"></i><span id="legendY">实测阻力</span></button><button data-series="a" aria-pressed="true"><i class="method"></i>方法 A</button><button data-series="p" aria-pressed="true"><i class="prediction"></i>M1101</button></div></div>
+<div class="plot" id="plot"><svg id="chart" role="img" aria-label="阻力与时间关系图"></svg><div id="hint" hidden></div></div>
+<div class="controls"><button type="button" class="step flip" id="prev" aria-label="上一采样点"><svg class="ico"><use href="#next"/></svg></button>
+<button id="toggle" aria-label="开始回放"><svg class="ico" viewBox="0 0 24 24"><path id="playIcon" d="M7 4 20 12 7 20Z" fill="currentColor"/></svg></button>
+<button type="button" class="step" id="nextBtn" aria-label="下一采样点"><svg class="ico"><use href="#next"/></svg></button>
+<output id="clock"></output><input type="range" id="seek" aria-label="当前时刻" min="99" max="1200" value="251" step="1"><span id="duration"></span>
+<label class="select speed"><select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><svg class="ico"><use href="#chev"/></svg></label></div>
+<div class="note" id="plotNote"></div>
+</div>
+<div class="panel comparison"><div class="sectionTitle"><h2>当前段预测误差</h2><span id="count"></span></div><div id="metrics"></div><p class="note" id="warning"></p></div>
+</section>
+<section id="journey" hidden>
+<div class="heading"><div><h1>从阻力记录到 1 秒预测</h1><p>电动拖拉机作业时，能否利用刚刚测到的阻力，提前判断下一秒的负载？</p></div></div>
+<div class="journeygrid"><aside id="filters"><a href="#play" class="button primary">回放示例</a><a href="#results" class="button">对比误差</a></aside><div id="stages">
+<article class="stage panel"><strong>01</strong><div><h2>把作业记录分成连续段</h2><p>采样频率为 20 Hz，每 0.05 秒记录一次。按时间顺序分段，训练、验证和测试各自使用不同的数据。遇到时间断点，重新积累历史。</p></div></article>
+<article class="stage panel"><strong>02</strong><div><h2>明确预测时刻</h2><p>每次取最近 100 个阻力值。如果当前是 10 秒，就看从 5.05 秒到 10 秒的历史，预测 11 秒的阻力。11 秒的观测值留到评分时才用。</p></div></article>
+<article class="stage panel"><strong>03</strong><div><h2>建立一个可以比较的基线</h2><p>方法 A 假设下一秒阻力保持不变。当前测到 4,000 N，它就预测 4,000 N。对阻力变化缓慢的片段，这个简单方法往往很有竞争力。</p></div></article>
+<article class="stage panel"><strong>04</strong><div><h2>对比不同模型</h2><p>从岭回归到循环网络、时序卷积和树模型，逐步比较输入变量和预测方式。最后回到单变量条件，用相同窗口、相同预测时长进行消融，选定 M1101。</p></div></article>
+<article class="stage panel"><strong>05</strong><div><h2>锁定模型，再评价</h2><p>固定模型后，用留出的记录核对误差。分开看剧烈变化和平稳时段，也测量单个窗口的推理时间。下方演示只用合成信号，便于独立体验这套评价方法。</p><a class="more" href="#results">查看示例评估 →</a></div></article>
+</div></div></section>
+<section id="results" hidden>
+<div class="heading"><div><h1>三种负载下的示例评估</h1><p>每段为 60 秒合成信号，共 1,201 个点，包含 1,082 个可评分窗口。以下数字只描述示例表现。</p></div></div>
+<div id="examples"></div>
+<div class="pair">
+<div class="panel"><h2>怎样判断预测更准？</h2><p>MAE 是平均绝对误差，单位为牛顿，越小越好。“平均少错”用方法 A 的 MAE 减去 M1101 的 MAE。正数表示 M1101 平均更准，负数表示方法 A 更准。</p><p>相邻窗口共享大部分历史，不能当作互相独立的实验。</p></div>
+<div class="panel"><h2>两条线挤在一起怎么办？</h2><p>点“回放这段”，再切换到“修正量”。蓝线表示 M1101 相对当前阻力改动了多少，橙色是零线。修正幅度大不代表预测更准。</p><p>想查看每个点的误差，可以在预测演示页点“导出结果”。</p></div></div></section>
+<footer><span>FieldLab &nbsp; / &nbsp; M1101 &nbsp; v1.0</span><button id="about"><svg class="ico"><use href="#info"/></svg>模型与数据说明</button></footer>
+</main>
+<dialog id="modal"><div class="dialogTitle"><h2 id="dlgTitle">导入本地文件</h2><button aria-label="关闭" id="dismiss"><svg class="ico"><use href="#cross"/></svg></button></div>
+<div id="importBox">
+<p id="importStatus"></p>
+<label class="file"><svg class="ico"><use href="#up"/></svg><span id="fileLabel">选择 CSV 文件</span><input id="file" type="file" accept=".csv,text/csv"></label>
+<p>推荐表头 <code>time_s,force_N</code>，时间单位为秒，牵引阻力单位为牛顿。也支持原始传感器 CSV 或无表头的单列阻力值。每 0.05 秒一个点，连续至少 100 个点。</p>
+<button class="more" id="sampleDownload">下载合成示例 CSV <svg class="ico"><use href="#down"/></svg></button>
+<p id="error" role="status" aria-live="polite"></p>
+<details id="packDetails"><summary>使用私有预测包（可选）</summary><div id="weightBox"><label class="file">选择本机预测包 JSON<input type="file" accept=".json" id="params"></label><p id="weightText"></p></div></details>
+<button class="button primary" id="go">开始预测</button>
+</div>
+<div id="helpBox" hidden>
+<h3>用哪些值预测？</h3><p>每次只读同一段内最近的 100 个阻力值，预测 1 秒后的阻力。方法 A 沿用当前值。M1101 是本项目选出的单变量模型。未来实测值只在回放和评分时出现。</p><h3>怎么看图？</h3><p>单次预测显示当前时刻与 1 秒后的预测点。两条预测线只连接两端。连续对比把每个预测画在目标时刻，可以点图例逐条隐藏曲线。切换到“修正量”可放大两种方法的差值。最后 20 点可能没有未来实测，因此不计入误差。</p>
+<h3>演示范围</h3><p>公开版展示合成序列和示例预测，原始作业记录、模型与内部实验结果均未公开。请勿将演示结果用于实车控制。</p><p id="where"></p>
+</div></dialog>
+<div role="status" id="toast" hidden></div>
+<script src="./demo.js?v=916b5d24edb0"></script>
+<script src="./csv.js?v=d2763caad520"></script>
+<script src="./app.js?v=65fca81bdcfd"></script>
+</body></html>
